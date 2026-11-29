@@ -26,31 +26,35 @@
   "otpPolicyPeriod": 30,
   "roles": {
     "realm": [
-      {"name": "lapi-user", "description": "May sign in to Lapi (every person, through the default roles)"},
-      {"name": "lapi-administrator", "description": "Lapi administrators (an authenticator app is required at sign-in)"},
-      {"name": "lapi-auditor", "description": "Lapi auditors: read people, access and activity; change nothing"},
-      {"name": "lapi-contributor", "description": "Lapi contributors: Owner on every dataset and can create datasets; cannot manage the workspace"}
+      {
+        "name": "lapi-user",
+        "description": "May sign in to Lapi (every person, through the default roles)"
+      },
+      {
+        "name": "lapi-administrator",
+        "description": "Lapi administrators (an authenticator app is required at sign-in)"
+      },
+      {
+        "name": "lapi-auditor",
+        "description": "Lapi auditors: read people, access and activity; change nothing"
+      },
+      {
+        "name": "lapi-contributor",
+        "description": "Lapi contributors: Owner on every dataset and can create datasets; cannot manage the workspace"
+      }
     ]
   },
   "defaultRole": {
     "name": "default-roles-maniatramco",
     "composite": true,
-    "composites": {"realm": ["offline_access", "uma_authorization", "lapi-user"]}
-  },
-  "clientScopes": [
-    {
-      "name": "maniatramco-identity",
-      "description": "Groups and the sign-in method, read by the identity service",
-      "protocol": "openid-connect",
-      "attributes": {"include.in.token.scope": "false", "display.on.consent.screen": "false"},
-      "protocolMappers": [
-        {"name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
-         "config": {"claim.name": "groups", "full.path": "true", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true"}},
-        {"name": "amr", "protocol": "openid-connect", "protocolMapper": "oidc-amr-mapper",
-         "config": {"id.token.claim": "true", "access.token.claim": "true", "introspection.token.claim": "true"}}
+    "composites": {
+      "realm": [
+        "offline_access",
+        "uma_authorization",
+        "lapi-user"
       ]
     }
-  ],
+  },
   "clients": [
     {
       "clientId": "lapi",
@@ -66,15 +70,50 @@
       "serviceAccountsEnabled": false,
       "rootUrl": "${LAPI_URL}",
       "baseUrl": "${LAPI_URL}/",
-      "redirectUris": ["${LAPI_URL}/oauth2/callback"],
-      "webOrigins": ["${LAPI_URL}"],
-      "defaultClientScopes": ["profile", "email", "roles", "web-origins", "maniatramco-identity"],
+      "redirectUris": [
+        "${LAPI_URL}/oauth2/callback"
+      ],
+      "webOrigins": [
+        "${LAPI_URL}"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "acr",
+        "profile",
+        "email",
+        "roles",
+        "web-origins"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${LAPI_URL}/",
         "backchannel.logout.url": "${LAPI_URL}/oauth2/backchannel-logout",
         "backchannel.logout.session.required": "true"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "lapi-android",
@@ -85,9 +124,43 @@
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["com.maniatramco.lapi://auth/callback"],
-      "defaultClientScopes": ["profile", "email", "roles", "maniatramco-identity"],
-      "attributes": {"pkce.code.challenge.method": "S256"}
+      "redirectUris": [
+        "com.maniatramco.lapi://auth/callback"
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "acr",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "browserFlow": "maniatramco browser",
@@ -95,35 +168,102 @@
     {
       "alias": "maniatramco browser",
       "description": "Browser sign-in; administrators also enter a code from an authenticator app",
-      "providerId": "basic-flow", "topLevel": true, "builtIn": false,
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
       "authenticationExecutions": [
-        {"authenticator": "auth-cookie", "authenticatorFlow": false, "requirement": "ALTERNATIVE", "priority": 10, "userSetupAllowed": false},
-        {"authenticator": "identity-provider-redirector", "authenticatorFlow": false, "requirement": "ALTERNATIVE", "priority": 15, "userSetupAllowed": false},
-        {"authenticatorFlow": true, "flowAlias": "maniatramco browser forms", "requirement": "ALTERNATIVE", "priority": 20, "userSetupAllowed": false}
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "identity-provider-redirector",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 15,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "flowAlias": "maniatramco browser forms",
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
       ]
     },
     {
       "alias": "maniatramco browser forms",
       "description": "Username and password, then an authenticator code for administrators",
-      "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
       "authenticationExecutions": [
-        {"authenticator": "auth-username-password-form", "authenticatorConfig": "amr pwd", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false},
-        {"authenticatorFlow": true, "flowAlias": "administrator otp", "requirement": "CONDITIONAL", "priority": 20, "userSetupAllowed": false}
+        {
+          "authenticator": "auth-username-password-form",
+          "authenticatorConfig": "amr pwd",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "flowAlias": "administrator otp",
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
       ]
     },
     {
       "alias": "administrator otp",
       "description": "People with the lapi-administrator role must use an authenticator app (set up on first sign-in)",
-      "providerId": "basic-flow", "topLevel": false, "builtIn": false,
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
       "authenticationExecutions": [
-        {"authenticator": "conditional-user-role", "authenticatorConfig": "lapi administrator role", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false},
-        {"authenticator": "auth-otp-form", "authenticatorConfig": "amr otp", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false}
+        {
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "lapi administrator role",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "authenticatorConfig": "amr otp",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false
+        }
       ]
     }
   ],
   "authenticatorConfig": [
-    {"alias": "lapi administrator role", "config": {"condUserRole": "lapi-administrator", "negate": "false"}},
-    {"alias": "amr pwd", "config": {"default.reference.value": "pwd"}},
-    {"alias": "amr otp", "config": {"default.reference.value": "otp"}}
+    {
+      "alias": "lapi administrator role",
+      "config": {
+        "condUserRole": "lapi-administrator",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "amr pwd",
+      "config": {
+        "default.reference.value": "pwd"
+      }
+    },
+    {
+      "alias": "amr otp",
+      "config": {
+        "default.reference.value": "otp"
+      }
+    }
   ]
 }
