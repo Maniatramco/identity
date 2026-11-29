@@ -1,0 +1,38 @@
+# Local development: Keycloak with the shared realm, and the identity service's two APIs.
+#   docker compose -f deploy/compose.yaml up --build
+# Then sign in at http://localhost:8180 (Keycloak admin: admin / the KC_BOOTSTRAP_ADMIN_PASSWORD below).
+# Production on lapi-vm is wired from Lapi's lapi_deploy in the switch-over step; see docs/deploy.md.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: local-only-change-me
+      LAPI_URL: http://localhost:3000
+      LAPI_CLIENT_SECRET: local-only-client-secret
+    volumes:
+      - ../keycloak/realm-maniatramco.json:/opt/keycloak/data/import/realm-maniatramco.json:ro
+    ports: ["8180:8180"]
+
+  identity:
+    build: ..
+    environment: &identity-env
+      IDENTITY_ISSUER: http://localhost:8180/realms/maniatramco
+      IDENTITY_JWKS_URL: http://keycloak:8180/realms/maniatramco/protocol/openid-connect/certs
+      IDENTITY_DATABASE_URL: sqlite:////data/identity.db
+      IDENTITY_CALLER_SECRET_LAPI: local-only-caller-secret
+    volumes: [identity-data:/data]
+    ports: ["8080:8080"]
+    depends_on: [keycloak]
+
+  identity-callers:
+    build: ..
+    command: ["uvicorn", "--factory", "identity_service.main:caller_app", "--host", "0.0.0.0", "--port", "8081"]
+    environment: *identity-env
+    volumes: [identity-data:/data]
+    ports: ["127.0.0.1:8081:8081"]
+    depends_on: [keycloak]
+
+volumes:
+  identity-data:

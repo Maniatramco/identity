@@ -1,0 +1,15 @@
+# Maniatramco apps that use this service. Adding an app = a new entry here, its Keycloak client in the realm and its
+# caller secret in the environment. Permissions come from Keycloak roles (realm or client roles).
+apps:
+  lapi:
+    client_ids: [lapi, lapi-android]
+    resource_prefix: lapi.
+    caller_secret_env: IDENTITY_CALLER_SECRET_LAPI
+    permissions:
+      use_lapi: [lapi-user, lapi-administrator, lapi-auditor, lapi-contributor]
+      manage_lapi: [lapi-administrator]
+      audit_lapi: [lapi-auditor]
+      contribute_lapi: [lapi-contributor]
+    # Lapi rule: an administrator is never also auditor or contributor.
+    admin_permission: manage_lapi
+    admin_excludes: [audit_lapi, contribute_lapi]
