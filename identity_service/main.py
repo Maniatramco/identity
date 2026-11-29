@@ -16,6 +16,8 @@ import time
 from dataclasses import dataclass, field
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from . import VERSION, apps as app_registry, config, principal as principal_mod, store as store_mod, tokens
 
@@ -77,6 +79,13 @@ def bearer(request):
 
 
 def add_health(api, runtime):
+    @api.exception_handler(SQLAlchemyError)
+    def database_unavailable(request, exc):
+        # Refuse rather than guess: without the database there is no answer about who may do what.
+        log.error('database error on %s %s: %s', request.method, request.url.path, type(exc).__name__)
+        return JSONResponse({'detail': 'Identity service storage is temporarily unavailable'}, status_code=503,
+                            headers={'Retry-After': '1'})
+
     @api.get('/health')
     def health():
         return {'status': 'ok', 'version': VERSION}
@@ -160,7 +169,7 @@ def create_caller_app(runtime):
     def actor(request):
         return request.headers.get('x-maniatramco-actor', '')[:255]
 
-    @api.get('/v1/subjects/{kind}/{subject_id}/resources')
+    @api.get('/v1/subjects/{kind}/{subject_id:path}/resources')
     def subject_resources(kind: str, subject_id: str, prefix: str = Query(...), relation: str = 'viewer',
                           effective: bool = False, app=Depends(calling_app)):
         own(app, prefix)
@@ -174,7 +183,7 @@ def create_caller_app(runtime):
                   if store_mod.LEVELS[lv] >= store_mod.LEVELS[relation]}
         return {'resources': sorted(levels), 'levels': levels}
 
-    @api.put('/v1/subjects/{kind}/{subject_id}/resources')
+    @api.put('/v1/subjects/{kind}/{subject_id:path}/resources')
     def replace_resources(kind: str, subject_id: str, request: Request, prefix: str = Query(...), relation: str = 'viewer',
                           body: dict = Body(...), app=Depends(calling_app)):
         own(app, prefix)
@@ -193,7 +202,7 @@ def create_caller_app(runtime):
             raise HTTPException(400, str(exc)) from None
         return {'grants': runtime.store.direct(kind, subject_id, prefix)}
 
-    @api.put('/v1/resources/{resource}/grants/{relation}/{kind}/{subject_id}')
+    @api.put('/v1/resources/{resource}/grants/{relation}/{kind}/{subject_id:path}')
     def put_grant(resource: str, relation: str, kind: str, subject_id: str, request: Request, app=Depends(calling_app)):
         own(app, resource)
         try:
@@ -204,7 +213,7 @@ def create_caller_app(runtime):
             raise HTTPException(400, str(exc)) from None
         return {'changed': changed}
 
-    @api.delete('/v1/resources/{resource}/grants/{kind}/{subject_id}')
+    @api.delete('/v1/resources/{resource}/grants/{kind}/{subject_id:path}')
     def delete_grant(resource: str, kind: str, subject_id: str, request: Request, app=Depends(calling_app)):
         own(app, resource)
         return {'changed': runtime.store.remove_grant(resource, kind, subject_id, app.name, actor(request))}

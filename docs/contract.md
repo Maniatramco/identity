@@ -14,7 +14,7 @@ Maniatramco names. Anything an app depends on here is covered by a test in `test
 | `GET /health`, `GET /ready` | No token. `ready` also checks the database |
 
 Answers: 401 no, bad or expired token, wrong issuer, or a token issued to an unregistered client; 403 missing permission;
-503 Keycloak's signing keys cannot be fetched (never a guess). Answers are cached for 15 seconds per token hash, never past
+503 Keycloak's signing keys cannot be fetched or the database is unavailable (never a guess; the caller API answers 503 the same way). Answers are cached for 15 seconds per token hash, never past
 the token's expiry.
 
 Token rules: signature from the realm's keys (RS256 or ES256), `iss` equal to `IDENTITY_ISSUER`, `typ` Bearer, `azp`
@@ -24,7 +24,7 @@ one of the registered `client_ids`. Roles are read from `realm_access.roles` and
 
 An app may only name resources under its own `resource_prefix` (403 otherwise). `X-Maniatramco-Actor` names the person
 who made a change, for the change log. Subjects are `user/<Keycloak account id>` or `group/<group path without the
-leading slash>`; a user must have signed in at least once (404 otherwise).
+leading slash>`, nested paths such as `group/Finance/Audit` included; a user must have signed in at least once (404 otherwise).
 
 | Call | Answer |
 | --- | --- |

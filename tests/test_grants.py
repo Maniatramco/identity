@@ -76,3 +76,25 @@ def test_prefix_wildcards_are_literal(env):
     seen(env, 'u1')
     env.caller.put('/v1/resources/lapi.dataset.a/grants/viewer/user/u1', headers=env.lapi)
     assert env.caller.get('/v1/subjects/user/u1/resources', params={'prefix': 'lapi.%'}, headers=env.lapi).json() == {'grants': []}
+
+
+def test_nested_group_paths_work_in_every_grant_route(env):
+    seen(env, 'u1', groups=['/Finance/Audit'])
+    assert env.caller.put('/v1/resources/lapi.dataset.a/grants/editor/group/Finance/Audit', headers=env.lapi).json() == {'changed': True}
+    assert env.caller.get('/v1/subjects/group/Finance/Audit/resources', params={'prefix': 'lapi.'}, headers=env.lapi).json() == {
+        'grants': [{'resource': 'lapi.dataset.a', 'relation': 'editor'}]}
+    env.caller.put('/v1/subjects/group/Finance/Audit/resources', params={'prefix': 'lapi.'}, headers=env.lapi,
+                   json={'resources': ['lapi.dataset.b']})
+    q = {'prefix': 'lapi.', 'effective': 'true'}
+    assert env.caller.get('/v1/subjects/user/u1/resources', params=q, headers=env.lapi).json()['resources'] == ['lapi.dataset.b']
+    assert env.caller.delete('/v1/resources/lapi.dataset.b/grants/group/Finance/Audit', headers=env.lapi).json() == {'changed': True}
+
+
+def test_database_outage_is_503_on_both_apis(env):
+    seen(env, 'u1')
+    with env.store.engine.begin() as c:
+        c.exec_driver_sql('DROP TABLE idn_grant_tbl')
+        c.exec_driver_sql('DROP TABLE idn_account_tbl')
+    fresh = env.keys.token('u2', roles=['lapi-user'])
+    assert env.user.get('/v1/principal', headers=env.as_user(fresh)).status_code == 503
+    assert env.caller.get('/v1/subjects/user/u1/resources', params={'prefix': 'lapi.'}, headers=env.lapi).status_code == 503
